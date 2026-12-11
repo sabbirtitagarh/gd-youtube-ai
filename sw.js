@@ -1,7 +1,7 @@
 /* GD YouTube AI - service worker (offline shell).
    Network-first: update deploy karte hi naya code mil jata hai; offline par cache se chalta hai.
    Google/API calls kabhi cache nahi hote. */
-const VERSION = 'gdyt-v1.2.0';
+const VERSION = 'gdyt-v1.2.1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/config.js', 'js/prompt.js', 'js/ai.js', 'js/thumb.js', 'js/drive.js', 'js/app.js',
