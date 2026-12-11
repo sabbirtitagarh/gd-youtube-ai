@@ -88,12 +88,36 @@
     return minFont;
   }
 
-  function background(ctx, pal, layout) {
+  // object-fit: cover jaisa draw (fy = vertical focus 0..1, log ke chehre ke liye upar ki taraf)
+  function drawCover(ctx, img, x, y, w, h, fy) {
+    var sc = Math.max(w / img.width, h / img.height);
+    var dw = img.width * sc;
+    var dh = img.height * sc;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * (fy == null ? 0.5 : fy), dw, dh);
+  }
+
+  function background(ctx, pal, layout, photo) {
     var g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, pal.bg1);
     g.addColorStop(1, pal.bg2);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+
+    if (photo) {
+      // user ki image poore thumbnail ka background, text ke liye left side dark overlay
+      drawCover(ctx, photo, 0, 0, W, H, 0.35);
+      var ov = ctx.createLinearGradient(0, 0, W, 0);
+      ov.addColorStop(0, rgba(pal.bg1, 0.94));
+      ov.addColorStop(0.5, rgba(pal.bg1, 0.72));
+      ov.addColorStop(1, rgba(pal.bg2, 0.22));
+      ctx.fillStyle = ov;
+      ctx.fillRect(0, 0, W, H);
+      var vg = ctx.createLinearGradient(0, H * 0.6, 0, H);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // dotted tech grid
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
@@ -141,6 +165,44 @@
     ctx.shadowOffsetY = 12;
     ctx.drawImage(img, cx - w / 2, bottom - height, w, height);
     ctx.restore();
+  }
+
+  // User ki image ek tilted rounded frame me (right side). Returns frame box (emoji placement ke liye)
+  function drawPhotoFrame(ctx, img, pal) {
+    var asp = Math.min(1.35, Math.max(0.8, img.width / img.height));
+    var fw = Math.min(450, 540 * asp);
+    var fh = fw / asp;
+    var cx = 1005;
+    var cy = 360;
+    var r = 34;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.04);
+    // glow
+    var gl = ctx.createRadialGradient(0, 0, 40, 0, 0, Math.max(fw, fh) * 0.85);
+    gl.addColorStop(0, rgba(pal.accent, 0.35));
+    gl.addColorStop(1, rgba(pal.accent, 0));
+    ctx.fillStyle = gl;
+    ctx.fillRect(-fw, -fh, fw * 2, fh * 2);
+    // border + shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 14;
+    roundRect(ctx, -fw / 2 - 10, -fh / 2 - 10, fw + 20, fh + 20, r + 8);
+    ctx.fillStyle = pal.accent;
+    ctx.fill();
+    ctx.restore();
+    // photo
+    ctx.save();
+    roundRect(ctx, -fw / 2, -fh / 2, fw, fh, r);
+    ctx.clip();
+    ctx.fillStyle = '#0a1228';
+    ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
+    drawCover(ctx, img, -fw / 2, -fh / 2, fw, fh, 0.3);
+    ctx.restore();
+    ctx.restore();
+    return { left: cx - fw / 2, right: cx + fw / 2, top: cy - fh / 2, bottom: cy + fh / 2 };
   }
 
   function drawEmoji(ctx, list, positions) {
@@ -234,7 +296,9 @@
   /**
    * render(spec, opts) -> Promise<canvas 1280x720>
    * spec: data.thumbnail  {text, subtext, emoji[], layout, palette}
-   * opts: { palette:'ai'|key, layout:'ai'|'left'|'center'|'split', mascot:true, mascotSrc, logoSrc }
+   * opts: { palette:'ai'|key, layout:'ai'|'left'|'center'|'split', mascot:true, mascotSrc, logoSrc,
+   *         imageSrc: user ki apni image (url/dataURL), imageMode: 'frame' | 'background' }
+   * Agar user image kholne me fail ho to canvas.imageFailed = true hota hai.
    */
   async function render(spec, opts) {
     opts = opts || {};
@@ -259,17 +323,32 @@
 
     var imgs = await Promise.all([
       showMascot ? loadImage(opts.mascotSrc || 'icons/mascot.png') : Promise.resolve(null),
-      loadImage(opts.logoSrc || 'icons/icon-192.png')
+      loadImage(opts.logoSrc || 'icons/icon-192.png'),
+      opts.imageSrc ? loadImage(opts.imageSrc) : Promise.resolve(null)
     ]);
     var mascot = imgs[0];
     var logo = imgs[1];
+    var photo = imgs[2];
+    if (opts.imageSrc && !photo) canvas.imageFailed = true;
+    var photoMode = photo ? (opts.imageMode === 'background' ? 'background' : 'frame') : '';
+    // frame mode me right side user ki image ki hai, isliye mascot nahi
+    if (photoMode === 'frame') mascot = null;
 
-    background(ctx, pal, layout);
+    background(ctx, pal, layout, photoMode === 'background' ? photo : null);
 
     var emoji = spec.emoji || [];
     var hasMascot = !!mascot;
 
-    if (layout === 'center') {
+    if (photoMode === 'frame') {
+      var fr = drawPhotoFrame(ctx, photo, pal);
+      var hbf = drawHeadline(ctx, spec.text, { x: 60, y: 120, w: 680, h: 390 }, pal, 'left');
+      drawPill(ctx, spec.subtext, 60, Math.min(hbf.bottom + 20, 560), pal, 'left');
+      drawEmoji(ctx, emoji, [
+        { x: fr.left - 6, y: fr.top + 30, r: 50 },
+        { x: fr.right + 4, y: fr.bottom - 26, r: 48 },
+        { x: fr.right - 20, y: fr.top - 4, r: 38 }
+      ]);
+    } else if (layout === 'center') {
       drawEmoji(ctx, emoji, hasMascot
         ? [{ x: 1150, y: 170, r: 62 }, { x: 960, y: 290, r: 46 }]
         : [{ x: 150, y: 600, r: 70 }, { x: 1130, y: 190, r: 62 }, { x: 1120, y: 560, r: 56 }]);

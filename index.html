@@ -27,7 +27,7 @@
   <header class="topbar">
     <img src="icons/icon-192.png" alt="GD TECH ACADEMY logo" />
     <div class="ttl"><b>GD YouTube AI</b><small>GD TECH ACADEMY</small></div>
-    <button class="icon-btn" id="themeBtn" aria-label="Theme badlein">🌙</button>
+    <button class="icon-btn" id="themeBtn" aria-label="Theme badlein" type="button"></button>
   </header>
 
   <main id="app">
@@ -46,12 +46,13 @@
     <div class="footer" id="footer"></div>
   </main>
 
+  <!-- Nav icons app.js se aate hain (SVG) -->
   <nav class="nav" aria-label="Main">
-    <button data-go="home" class="active"><span class="i">🏠</span>Home</button>
-    <button data-go="generate"><span class="i">✨</span>Create</button>
-    <button data-go="history"><span class="i">🗂️</span>History</button>
-    <button data-go="settings"><span class="i">⚙️</span>Settings</button>
-    <button data-go="about"><span class="i">👤</span>About</button>
+    <button type="button" data-go="home" class="active"></button>
+    <button type="button" data-go="generate"></button>
+    <button type="button" data-go="history"></button>
+    <button type="button" data-go="settings"></button>
+    <button type="button" data-go="about"></button>
   </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

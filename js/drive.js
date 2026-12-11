@@ -15,6 +15,7 @@
   var user = null;
   var folderId = null;
   var historyFileId = null;
+  var driveError = ''; // login ho gaya par Drive folder na bane to yahan message rehta hai
 
   function lsGet(k) {
     try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
@@ -125,7 +126,13 @@
     historyFileId = null;
     lsDel(LS_FOLDER);
     lsDel(LS_HIST_FILE);
-    await ensureFolder();
+    driveError = '';
+    try {
+      await ensureFolder();
+    } catch (e) {
+      // Login theek hai; sirf Drive me dikkat (jaise Drive API enable nahi). App ko batate hain.
+      driveError = e.message || 'Drive folder nahi ban paya';
+    }
     return user;
   }
 
@@ -139,11 +146,33 @@
     user = null;
     folderId = null;
     historyFileId = null;
+    driveError = '';
     [LS_TOKEN, LS_USER, LS_FOLDER, LS_HIST_FILE].forEach(lsDel);
   }
 
   function isSignedIn() {
     return !!user;
+  }
+  function hasValidToken() {
+    return !!(token && token.expires_at > Date.now() + 30000);
+  }
+  function getDriveError() {
+    return driveError;
+  }
+  // "Connection Check" (Settings) ke liye basic info
+  function diagnose() {
+    var id = CFG.GOOGLE_CLIENT_ID || '';
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    return {
+      origin: root.location ? root.location.origin : '',
+      path: root.location ? root.location.pathname : '',
+      secure: !!(root.isSecureContext || (root.location && root.location.protocol === 'https:')),
+      clientIdSet: configured(),
+      clientIdFormatOk: /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(id),
+      clientIdMasked: id ? id.slice(0, 6) + '...' + id.slice(-30) : '(khaali)',
+      gisLoaded: !!(root.google && root.google.accounts && root.google.accounts.oauth2),
+      inAppBrowser: /FBAN|FBAV|Instagram|WhatsApp|Line\/|Telegram|; wv\)/i.test(ua)
+    };
   }
   function getUser() {
     return user;
@@ -265,6 +294,9 @@
     signIn: signIn,
     signOut: signOut,
     isSignedIn: isSignedIn,
+    hasValidToken: hasValidToken,
+    getDriveError: getDriveError,
+    diagnose: diagnose,
     getUser: getUser,
     getAccessToken: getAccessToken,
     loadHistory: loadHistory,
